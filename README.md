@@ -53,3 +53,14 @@ docs/resources.md         sources, and what their licenses allow
 ```
 
 The site imports every code example from `lessons/`. There is no second copy of the code, and CI tests all of it before each deploy.
+
+## License
+
+The repository has two licenses:
+
+| What | License | File |
+|---|---|---|
+| Code: everything under `lessons/`, the site source under `site/` (except `site/src/content/`), the CI workflow | MIT | [LICENSE](LICENSE) |
+| Text: the lesson pages under `site/src/content/`, and `docs/` | CC BY 4.0 | [LICENSE-CC-BY-4.0](LICENSE-CC-BY-4.0) |
+
+If you keep the MIT notice, you can copy and change the code freely. You can also copy, translate and adapt the text, for any use. For the text, credit "Rust by Principles" and link to https://github.com/scil/rust-by-principles. Code blocks inside the lesson pages come from `lessons/`, so they are MIT.

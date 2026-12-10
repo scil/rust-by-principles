@@ -1,0 +1,98 @@
+---
+title: 数据结构与对象
+description: 枚举让新增函数变便宜，trait 让新增类型变便宜。学会有意识地选择。
+tableOfContents: false
+sidebar:
+  order: 1
+---
+
+import Principle from '../../../../components/Principle.astro';
+import Compare from '../../../../components/Compare.astro';
+import ChangeMatrix from '../../../../components/ChangeMatrix.astro';
+import Wild from '../../../../components/Wild.astro';
+import WildGrid from '../../../../components/WildGrid.astro';
+import Counterpoint from '../../../../components/Counterpoint.astro';
+import Exercise from '../../../../components/Exercise.astro';
+
+<Principle source="《代码整洁之道》第 6 章：数据与对象的反对称性">
+数据结构暴露数据，没有行为；对象隐藏数据，暴露行为。两者各让一种改动变得便宜，同时让相反的那种改动变得昂贵。
+</Principle>
+
+假设你在写一个小型 AI 智能体（agent）：它保存聊天记录，还能调用工具，比如查天气。开发中有两类改动反复出现：一类是新增**操作**，比如"估算一条消息占多少 token"；另一类是新增**种类**，比如接入一个新工具。这一课说明：没有哪种设计能让两类改动都便宜，而 Rust 让你可以明确地二选一。
+
+## 反面教材：两头不靠的写法
+
+处理 JSON 的代码常把所有东西塞进一个结构体：用字符串表示种类，再配一堆可选字段。看起来很灵活，实际上集两种风格的缺点于一身：数据是公开的，没有任何保护；行为是一串字符串比较，编译器无从检查。下面的例子里，一个字符串拼写错误让所有工具结果都"消失"了，而代码照样能编译。
+
+<Compare lesson="01-data-vs-objects" name="hybrid" langs={[]} />
+
+## 风格一：数据结构（enum + match）
+
+模型服务商的聊天协议规定了一组**固定的**消息种类。固定的集合正适合用 Rust 的 `enum`。每个变体只携带自己需要的数据，所以"缺少工具名的工具调用"根本写不出来。行为放在普通函数里，函数对枚举做 `match`。
+
+这里的 Rust 概念是**穷尽匹配**：`match` 漏掉任何一个变体，编译器都会拒绝。对比右边的其他语言：Java 17 需要一个兜底的 `throw`，JavaScript 什么都不检查，TypeScript 要靠 `never` 技巧，PHP 要到运行时才发现漏了分支。
+
+<Compare lesson="01-data-vs-objects" name="messages" />
+
+## 风格二：对象（trait + impl）
+
+工具则不同：任何人都能写新工具，包括使用你这个库的人。这是一个**开放的**集合，正适合用 Rust 的 `trait`。每个工具是独立的类型，数据各自私有；智能体只认识这个 trait。`Box<dyn Tool>` 的意思是"某个实现了 `Tool` 的类型"，具体调用哪个方法在运行时决定。
+
+这里有两个 Rust 概念。trait 同时承担"接口"和"共享代码"两个角色：`describe` 是默认方法，工具可以不实现它。TypeScript 要做到这一点，得同时写一个接口和一个抽象类。而 PHP 里的 `trait` 是另一回事：它是把方法"粘贴"进类的混入（mixin）。
+
+<Compare lesson="01-data-vs-objects" name="tools" />
+
+## 反对称性
+
+选一种改动，看看两种风格各要动哪些代码。
+
+<ChangeMatrix />
+
+所以问题从来不是"哪种风格更好"，而是"这里哪种改动会更频繁"。种类封闭、操作不断增加时，用枚举；操作稳定、别人不断新增类型时，用 trait。
+
+Rust 还提供了两个办法，让昂贵的一侧不那么痛：trait 的**默认方法**可以新增操作而不破坏任何已有类型；公开枚举上的 `#[non_exhaustive]` 属性强制其他 crate 的代码保留 `_ =>` 分支，这样你以后新增变体也不会破坏它们。
+
+## Rust 实战中的例子
+
+<WildGrid>
+<Wild project="async-openai" item="ChatCompletionRequestMessage" kind="enum" href="https://docs.rs/async-openai/latest/async_openai/types/chat/enum.ChatCompletionRequestMessage.html">
+OpenAI API 的聊天消息是一个枚举，变体有 `System`、`User`、`Assistant`、`Tool` 等。集合由 API 规定，所以是封闭的。
+</Wild>
+<Wild project="serde_json" item="serde_json::Value" kind="enum" href="https://docs.rs/serde_json/latest/serde_json/enum.Value.html">
+JSON 恰好只有六种值，而且不会再变。所以 `Value` 是枚举，serde_json 可以不断新增 `as_str`、`pointer` 这类辅助函数。
+</Wild>
+<Wild project="axum" item="axum::response::IntoResponse" kind="trait" href="https://docs.rs/axum/latest/axum/response/trait.IntoResponse.html">
+处理函数可以返回很多类型：字符串、状态码加正文、你自己的错误类型。Axum 不可能全部预知，所以 `IntoResponse` 是一个由你来实现的 trait。
+</Wild>
+<Wild project="rmcp（官方 MCP SDK）" item="rmcp::ServerHandler" kind="trait" href="https://docs.rs/rmcp/latest/rmcp/handler/server/trait.ServerHandler.html">
+这个 trait 的每个方法都有默认实现。MCP 服务器只覆盖自己支持的方法，SDK 新增协议方法也不会破坏已有服务器。
+</Wild>
+<Wild project="std" item="std::io::ErrorKind" kind="enum" href="https://doc.rust-lang.org/std/io/enum.ErrorKind.html">
+一个会增长的封闭集合：它标了 `#[non_exhaustive]`，标准库新增 I/O 错误种类时不会破坏你的代码。
+</Wild>
+<Wild project="WishCall" item="wish_core::agents::Delivery" kind="enum" href="https://github.com/scil/wishcall/blob/main/crates/wish-core/src/agents.rs">
+一个把文本发给 AI 智能体的应用。提示词送达智能体的方式是从配置文件读出的封闭集合（`Paste` 或 `Command`），用枚举是对的。但它的 `check` 函数在解析之后才校验数据。后面的课会讲怎样用类型让这些错误状态根本无法出现。
+</Wild>
+</WildGrid>
+
+下面是 Axum 这个 trait 的简化模型。它没有任何依赖，可以在 Playground 里运行。你加入自己的 `RateLimited` 类型，Axum 的代码一行都不用改。用真实 Axum crate 写的同一段代码在 `examples/axum_real.rs`：它不经过网络，直接把请求交给路由，所以在你的电脑上 `cargo test` 就能跑。
+
+<Compare lesson="01-data-vs-objects" name="into_response" langs={[]} />
+
+<Counterpoint>
+Casey Muratori 在 C++ 里把"整洁的"对象风格和一个普通的 `switch` 做了对比，发现前者慢得多，因为每次调用都要通过指针去查方法表。Rust 里同理：对枚举做 `match` 通常比通过 `dyn Trait` 调用更快。泛型（用 `impl Tool` 代替 `dyn Tool`）可以去掉这个开销，代价是为每个类型各生成一份代码。参见 [Clean Code, Horrible Performance](https://www.computerenhance.com/p/clean-code-horrible-performance)。
+
+这一课在计算机科学里有个名字：表达式问题（expression problem）。它要求一种设计，既能新增类型、又能新增操作，且都不改旧代码。本课的两种风格都解决不了它，这没关系：你要做的是有意识地选择便宜的那一侧。
+</Counterpoint>
+
+## 练习
+
+新一代模型会在回答之前流式输出推理过程。请给 `Message` 加一个 `Reasoning(String)` 变体。先别写别的：直接运行测试，让编译器列出每一个漏掉新变体的 `match`。不能编译的测试也是失败的测试，所以你从"红"开始。测试要求：推理内容渲染为 `(thinking) ...`，不在聊天界面显示，并且计入 token 预算。
+
+<Exercise lesson="01-data-vs-objects" />
+
+在本机上，同一个练习位于 `lessons/01-data-vs-objects/rust/src/exercise.rs`：
+
+```sh
+cargo test -p lesson01-data-vs-objects
+```

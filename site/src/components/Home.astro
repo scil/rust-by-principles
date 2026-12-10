@@ -1,0 +1,114 @@
+---
+// The body of the home page: how a lesson works, in four steps.
+import { localeOf } from '../lib/i18n';
+import { LANGS } from '../lib/lessons';
+
+const zh = localeOf(Astro.url, import.meta.env.BASE_URL) === 'zh-cn';
+const steps = zh
+	? [
+			['原则', '一两句话讲清一条原则，并注明出处：《代码整洁之道》《重构》《软件设计的哲学》等。'],
+			['对照', '左边是 Rust，右边是你熟悉的语言。切换一次，所有页面都记住你的选择。'],
+			['运行', '每段 Rust 代码都能点一下就运行，由官方 Playground 编译。对照语言只用来阅读，不需要装它们的编译器。'],
+			['练习', '先看到红色的失败测试，再把它变绿。不能编译的测试也算失败。'],
+		]
+	: [
+			['Principle', 'One rule in one or two sentences, with its source: Clean Code, Refactoring, A Philosophy of Software Design and more.'],
+			['Compare', 'Rust on the left, a language you know on the right. Switch once, and every page remembers it.'],
+			['Run', 'Run any Rust example with one click. The official Rust Playground compiles it. The other languages are there to read, so you install no other compiler.'],
+			['Practice', 'Start from a red test and make it green. A test that does not compile also counts as red.'],
+		];
+---
+
+<section class="rbp-home not-content">
+	<ul class="langs" aria-label={zh ? '课程中的语言' : 'Languages in the course'}>
+		{LANGS.map((l) => (
+			<li style={`--dot:${l.color}`}><span class="rbp-dot"></span>{l.label}</li>
+		))}
+	</ul>
+	<ol class="steps">
+		{steps.map(([title, text], i) => (
+			<li style={`--i:${i}`}>
+				<span class="num">{String(i + 1).padStart(2, '0')}</span>
+				<h3>{title}</h3>
+				<p>{text}</p>
+			</li>
+		))}
+	</ol>
+</section>
+
+<style>
+	.rbp-home {
+		max-width: 64rem;
+		margin: 0 auto;
+	}
+	.langs {
+		display: flex;
+		flex-wrap: wrap;
+		justify-content: center;
+		gap: 0.5rem;
+		margin: 0 0 2.5rem;
+		padding: 0;
+		list-style: none;
+	}
+	.langs li {
+		display: inline-flex;
+		align-items: center;
+		gap: 0.45rem;
+		padding: 0.35rem 0.85rem;
+		border-radius: var(--radius-pill);
+		border: 1px solid var(--sl-color-hairline-light);
+		background: var(--surface-1);
+		font: 600 0.85rem var(--font-body);
+		color: var(--sl-color-gray-1);
+	}
+	.steps {
+		display: grid;
+		grid-template-columns: repeat(auto-fit, minmax(13rem, 1fr));
+		gap: 1rem;
+		margin: 0;
+		padding: 0;
+		list-style: none;
+	}
+	.steps li {
+		padding: 1.25rem;
+		border-radius: var(--radius-lg);
+		border: 1px solid var(--sl-color-hairline-light);
+		background: var(--surface-1);
+		box-shadow: var(--shadow-card);
+		/* Seen once per visit, so a gentle wave is allowed. */
+		animation: rbp-rise 560ms var(--ease-out) both;
+		animation-delay: calc(240ms + var(--i) * 90ms);
+	}
+	.num {
+		font: 700 0.8rem var(--font-code);
+		color: var(--sl-color-accent);
+	}
+	h3 {
+		margin: 0.35rem 0 0.4rem;
+		font: 700 1.2rem var(--font-display);
+		color: var(--sl-color-white);
+	}
+	p {
+		margin: 0;
+		font-size: 0.92rem;
+		line-height: 1.6;
+		color: var(--sl-color-gray-2);
+	}
+	@keyframes rbp-rise {
+		from {
+			opacity: 0;
+			transform: translateY(10px);
+		}
+	}
+	@media (prefers-reduced-motion: reduce) {
+		.steps li {
+			animation-name: rbp-fade;
+			animation-delay: 0ms;
+		}
+		@keyframes rbp-fade {
+			from {
+				opacity: 0;
+			}
+		}
+	}
+</style>

@@ -1,0 +1,41 @@
+---
+// A box for experts who disagree with the principle.
+import { localeOf } from '../lib/i18n';
+const zh = localeOf(Astro.url, import.meta.env.BASE_URL) === 'zh-cn';
+---
+
+<aside class="rbp-counter not-content">
+	<div class="label">{zh ? '不同意见' : 'Counterpoint'}</div>
+	<div class="body"><slot /></div>
+</aside>
+
+<style>
+	.rbp-counter {
+		margin-block: 1.75rem;
+		padding: 1.1rem 1.25rem;
+		border-radius: var(--radius-lg);
+		border: 1px dashed var(--sl-color-gray-4);
+		background: repeating-linear-gradient(-45deg, transparent 0 10px, var(--surface-2) 10px 11px);
+	}
+	.label {
+		display: inline-block;
+		margin-bottom: 0.5rem;
+		padding: 0.15rem 0.6rem;
+		border-radius: var(--radius-pill);
+		font: 700 0.72rem var(--font-code);
+		letter-spacing: 0.05em;
+		text-transform: uppercase;
+		background: var(--sl-color-gray-5);
+		color: var(--sl-color-gray-1);
+	}
+	.body {
+		font-size: 0.95rem;
+		color: var(--sl-color-gray-2);
+	}
+	.body :global(p) {
+		margin: 0.4rem 0;
+	}
+	.body :global(a) {
+		color: var(--sl-color-text-accent);
+	}
+</style>

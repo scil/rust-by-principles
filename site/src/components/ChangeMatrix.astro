@@ -1,0 +1,212 @@
+---
+// Explains the anti-symmetry: pick a change, and see which code each style
+// must touch. Purpose of the motion: explanation and state indication.
+import { localeOf, t } from '../lib/i18n';
+
+const s = t(localeOf(Astro.url, import.meta.env.BASE_URL));
+
+const columns = [
+	{
+		title: 'enum + match',
+		cards: [
+			{ code: 'enum Message', fn: 'keep', type: 'change' },
+			{ code: 'fn render', fn: 'keep', type: 'change' },
+			{ code: 'fn estimate_tokens', fn: 'keep', type: 'change' },
+			{ code: 'fn redact', fn: 'new', type: 'hidden' },
+		],
+	},
+	{
+		title: 'trait + impl',
+		cards: [
+			{ code: 'trait Tool', fn: 'change', type: 'keep' },
+			{ code: 'impl Tool for WordCount', fn: 'change', type: 'keep' },
+			{ code: 'impl Tool for Weather', fn: 'change', type: 'keep' },
+			{ code: 'impl Tool for Translate', fn: 'hidden', type: 'new' },
+		],
+	},
+];
+---
+
+<rbp-matrix class="rbp-matrix not-content" data-mode="fn">
+	<div class="switch" role="radiogroup">
+		<button type="button" role="radio" aria-checked="true" data-mode="fn">{s.addFunction}</button>
+		<button type="button" role="radio" aria-checked="false" data-mode="type">{s.addType}</button>
+	</div>
+	<div class="cols">
+		{columns.map((col) => (
+			<div class="col">
+				<div class="col-title">{col.title}</div>
+				<ul>
+					{col.cards.map((c, i) => (
+						<li data-fn={c.fn} data-type={c.type} style={`--i:${i}`}>
+							<code>{c.code}</code>
+							<span class="tag tag-change">{s.changes}</span>
+							<span class="tag tag-keep">{s.untouched}</span>
+							<span class="tag tag-new">{s.newCode}</span>
+						</li>
+					))}
+				</ul>
+			</div>
+		))}
+	</div>
+</rbp-matrix>
+
+<script>
+	class RbpMatrix extends HTMLElement {
+		connectedCallback() {
+			const buttons = [...this.querySelectorAll<HTMLButtonElement>('[role=radio]')];
+			buttons.forEach((b) =>
+				b.addEventListener('click', () => {
+					this.dataset.mode = b.dataset.mode!;
+					buttons.forEach((o) => o.setAttribute('aria-checked', String(o === b)));
+				}),
+			);
+		}
+	}
+	customElements.define('rbp-matrix', RbpMatrix);
+</script>
+
+<style>
+	.rbp-matrix {
+		display: block;
+		margin-block: 1.75rem;
+		padding: 1rem;
+		border-radius: var(--radius-lg);
+		border: 1px solid var(--sl-color-hairline-light);
+		background: var(--surface-1);
+		box-shadow: var(--shadow-card);
+	}
+	.switch {
+		display: inline-flex;
+		gap: 0.2rem;
+		padding: 0.2rem;
+		border-radius: var(--radius-pill);
+		background: var(--surface-2);
+		border: 1px solid var(--sl-color-hairline-light);
+	}
+	.switch button {
+		min-height: 2.1rem;
+		padding: 0.3rem 0.95rem;
+		border: 0;
+		border-radius: var(--radius-pill);
+		background: none;
+		color: var(--sl-color-gray-2);
+		font: 600 0.85rem/1 var(--font-body);
+		cursor: pointer;
+		transition:
+			background-color var(--dur-fast) ease,
+			color var(--dur-fast) ease,
+			transform var(--dur-press) var(--ease-out);
+	}
+	.switch button:active {
+		transform: scale(0.97);
+	}
+	.switch button[aria-checked='true'] {
+		background: var(--sl-color-accent);
+		color: #fff;
+	}
+	.switch button:focus-visible {
+		outline: 2px solid var(--ring);
+		outline-offset: 2px;
+	}
+	.cols {
+		display: grid;
+		grid-template-columns: 1fr 1fr;
+		gap: 1rem;
+		margin-top: 1rem;
+	}
+	@media (max-width: 40rem) {
+		.cols {
+			grid-template-columns: 1fr;
+		}
+	}
+	.col-title {
+		font: 700 0.95rem var(--font-display);
+		color: var(--sl-color-white);
+		margin-bottom: 0.5rem;
+	}
+	ul {
+		display: grid;
+		gap: 0.4rem;
+		margin: 0;
+		padding: 0;
+		list-style: none;
+	}
+	li {
+		--state-bg: var(--surface-2);
+		--state-fg: var(--sl-color-gray-3);
+		position: relative;
+		display: flex;
+		align-items: center;
+		justify-content: space-between;
+		gap: 0.5rem;
+		padding: 0.55rem 0.75rem;
+		border-radius: var(--radius-md);
+		background: var(--state-bg);
+		border: 1px solid var(--sl-color-hairline-light);
+		transition:
+			background-color var(--dur-ui) var(--ease-out),
+			opacity var(--dur-ui) var(--ease-out),
+			transform var(--dur-ui) var(--ease-out);
+		transition-delay: calc(var(--i) * 40ms);
+	}
+	li code {
+		background: none;
+		padding: 0;
+		font-size: 0.8rem;
+		color: var(--sl-color-gray-1);
+	}
+	.tag {
+		display: none;
+		font-size: 0.7rem;
+		font-weight: 700;
+		padding: 0.1rem 0.5rem;
+		border-radius: var(--radius-pill);
+		color: var(--state-fg);
+		white-space: nowrap;
+	}
+
+	/* One rule per state, for each mode. */
+	[data-mode='fn'] li[data-fn='change'],
+	[data-mode='type'] li[data-type='change'] {
+		--state-bg: var(--bad-low);
+		--state-fg: var(--bad);
+	}
+	[data-mode='fn'] li[data-fn='change'] .tag-change,
+	[data-mode='type'] li[data-type='change'] .tag-change,
+	[data-mode='fn'] li[data-fn='keep'] .tag-keep,
+	[data-mode='type'] li[data-type='keep'] .tag-keep,
+	[data-mode='fn'] li[data-fn='new'] .tag-new,
+	[data-mode='type'] li[data-type='new'] .tag-new {
+		display: inline;
+	}
+	[data-mode='fn'] li[data-fn='keep'],
+	[data-mode='type'] li[data-type='keep'] {
+		opacity: 0.6;
+	}
+	[data-mode='fn'] li[data-fn='new'],
+	[data-mode='type'] li[data-type='new'] {
+		--state-bg: var(--good-low);
+		--state-fg: var(--good);
+		border-style: dashed;
+		border-color: var(--good);
+	}
+	/* The card for the new code enters from slightly smaller, never from zero. */
+	[data-mode='fn'] li[data-fn='hidden'],
+	[data-mode='type'] li[data-type='hidden'] {
+		opacity: 0;
+		transform: scale(0.95);
+		pointer-events: none;
+	}
+
+	@media (prefers-reduced-motion: reduce) {
+		li {
+			transition: opacity var(--dur-fast) ease, background-color var(--dur-fast) ease;
+			transition-delay: 0ms;
+		}
+		[data-mode='fn'] li[data-fn='hidden'],
+		[data-mode='type'] li[data-type='hidden'] {
+			transform: none;
+		}
+	}
+</style>

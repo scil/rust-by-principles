@@ -1,0 +1,98 @@
+---
+title: Data structures and objects
+description: An enum makes new functions cheap. A trait makes new types cheap. Learn to pick one on purpose.
+tableOfContents: false
+sidebar:
+  order: 1
+---
+
+import Principle from '../../../components/Principle.astro';
+import Compare from '../../../components/Compare.astro';
+import ChangeMatrix from '../../../components/ChangeMatrix.astro';
+import Wild from '../../../components/Wild.astro';
+import WildGrid from '../../../components/WildGrid.astro';
+import Counterpoint from '../../../components/Counterpoint.astro';
+import Exercise from '../../../components/Exercise.astro';
+
+<Principle source="Clean Code, chapter 6: Data/Object Anti-Symmetry">
+A data structure shows its data and has no behavior. An object hides its data and shows behavior. Each one makes one kind of change cheap, and the opposite change expensive.
+</Principle>
+
+You build a small AI agent. It keeps a chat history, and it can call tools such as a weather lookup. Two kinds of change happen all the time. Sometimes you add a new operation, for example "count the tokens of a message". Sometimes you add a new kind of thing, for example a new tool. This lesson shows why one design cannot make both changes cheap, and how Rust lets you choose.
+
+## The version that is neither
+
+Code that reads JSON often keeps everything in one struct, with a string for the kind and many optional fields. It looks flexible. It is the worst of both styles: the data is open, so nothing protects it, and the behavior is a chain of string compares that the compiler cannot check. In the example below, a typo in one string makes every tool result disappear, and the code still compiles.
+
+<Compare lesson="01-data-vs-objects" name="hybrid" langs={[]} />
+
+## Style 1: a data structure (enum + match)
+
+The chat protocol of your model provider defines a fixed set of message kinds. A fixed set is a good fit for a Rust `enum`. Each variant carries exactly the data it needs, so a tool call cannot lack a tool name. The behavior lives in plain functions that `match` on the enum.
+
+The Rust concept here is the exhaustive `match`. The compiler refuses a `match` that misses a variant. Compare this with the other languages on the right: Java 17 needs a fallback `throw`, JavaScript checks nothing, TypeScript needs a `never` trick, and PHP finds a missing case only at run time.
+
+<Compare lesson="01-data-vs-objects" name="messages" />
+
+## Style 2: objects (trait + impl)
+
+Tools are different. Anyone can write a new tool, also users of your library. That is an open set, and an open set is a good fit for a Rust `trait`. Each tool is its own type and keeps its data private. The agent only knows the trait. `Box<dyn Tool>` means "some type that implements `Tool`", and the method to call is chosen at run time.
+
+Two Rust concepts appear here. A trait is the interface and the shared code in one place: `describe` is a default method, so a tool can skip it. In TypeScript you need an interface and an abstract class for that. In PHP, the word `trait` means something else: a mixin that pastes methods into a class.
+
+<Compare lesson="01-data-vs-objects" name="tools" />
+
+## The anti-symmetry
+
+Pick a change and see which code each style must touch.
+
+<ChangeMatrix />
+
+So the question is never "which style is better". The question is "which change will happen more often here". Use an enum when the set of kinds is closed and you keep adding operations. Use a trait when the operations are stable and other people keep adding types.
+
+Rust also gives you two ways to soften the expensive side. A default method in a trait adds an operation without breaking any existing type. The `#[non_exhaustive]` attribute on a public enum forces code in other crates to keep a `_ =>` arm, so you can add a variant later without breaking them.
+
+## Rust in the wild
+
+<WildGrid>
+<Wild project="async-openai" item="ChatCompletionRequestMessage" kind="enum" href="https://docs.rs/async-openai/latest/async_openai/types/chat/enum.ChatCompletionRequestMessage.html">
+The chat messages of the OpenAI API are an enum with variants such as `System`, `User`, `Assistant` and `Tool`. The API defines the set, so the set is closed.
+</Wild>
+<Wild project="serde_json" item="serde_json::Value" kind="enum" href="https://docs.rs/serde_json/latest/serde_json/enum.Value.html">
+JSON has exactly six kinds of value, and they will not change. So `Value` is an enum, and serde_json can keep adding helper functions such as `as_str` or `pointer`.
+</Wild>
+<Wild project="axum" item="axum::response::IntoResponse" kind="trait" href="https://docs.rs/axum/latest/axum/response/trait.IntoResponse.html">
+A handler can return many types: a string, a status code with a body, your own error type. Axum cannot know them all, so `IntoResponse` is a trait that you implement.
+</Wild>
+<Wild project="rmcp (official MCP SDK)" item="rmcp::ServerHandler" kind="trait" href="https://docs.rs/rmcp/latest/rmcp/handler/server/trait.ServerHandler.html">
+Every method of this trait has a default. A Model Context Protocol server overrides only what it supports, and the SDK can add new protocol methods without breaking servers.
+</Wild>
+<Wild project="std" item="std::io::ErrorKind" kind="enum" href="https://doc.rust-lang.org/std/io/enum.ErrorKind.html">
+A closed set that still grows: the enum is `#[non_exhaustive]`, so the standard library can add kinds of I/O error without breaking your code.
+</Wild>
+<Wild project="WishCall" item="wish_core::agents::Delivery" kind="enum" href="https://github.com/scil/wishcall/blob/main/crates/wish-core/src/agents.rs">
+An app that sends text to AI agents. How a prompt reaches an agent is a closed set read from a settings file, `Paste` or `Command`, so an enum is the right choice. But its `check` function validates the data after parsing. A later lesson shows how types can make those bad states impossible.
+</Wild>
+</WildGrid>
+
+The model of Axum's trait below has no dependencies, so it runs in the Playground. You add your own `RateLimited` type, and Axum's code does not change. The same code with the real Axum crate is in `examples/axum_real.rs`. It sends a request straight to the router with no network, so `cargo test` runs it on your machine.
+
+<Compare lesson="01-data-vs-objects" name="into_response" langs={[]} />
+
+<Counterpoint>
+Casey Muratori measured the "clean" object style against a plain `switch` in C++ and found it much slower, because each call goes through a pointer to a table of methods. In Rust, a `match` on an enum is usually faster than a call through `dyn Trait` for the same reason. Generics (`impl Tool` instead of `dyn Tool`) remove that cost but make a separate copy of the code for each type. See [Clean Code, Horrible Performance](https://www.computerenhance.com/p/clean-code-horrible-performance).
+
+Computer science has a name for this lesson: the expression problem. It asks for a design where you can add both new types and new operations without changing old code. No style in this lesson solves it, and that is fine. You choose the cheap side on purpose.
+</Counterpoint>
+
+## Exercise
+
+New models stream their reasoning before the answer. Add a `Reasoning(String)` variant to `Message`. Do not write anything else first: run the tests and let the compiler list every `match` that misses the new variant. A test that does not compile is a failing test, so you start at red. The tests expect reasoning to render as `(thinking) ...`, to stay hidden from the chat, and to count toward the token budget.
+
+<Exercise lesson="01-data-vs-objects" />
+
+On your machine, the same exercise is `lessons/01-data-vs-objects/rust/src/exercise.rs`:
+
+```sh
+cargo test -p lesson01-data-vs-objects
+```

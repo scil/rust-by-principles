@@ -1,0 +1,201 @@
+@import '@fontsource-variable/bricolage-grotesque';
+@import '@fontsource-variable/inter';
+@import '@fontsource-variable/jetbrains-mono';
+
+/* Lesson pages put two code panes side by side, so they get more width. */
+:root:has(rbp-compare) {
+	--sl-content-width: 62rem;
+}
+
+/* Headings use the display face, with tight tracking. */
+.sl-markdown-content :is(h1, h2, h3, h4),
+h1#_top,
+.hero h1 {
+	font-family: var(--font-display);
+	letter-spacing: -0.02em;
+	font-weight: 700;
+}
+h1#_top {
+	font-size: clamp(2rem, 1.4rem + 2.4vw, 3rem);
+}
+.sl-markdown-content h2 {
+	margin-top: 2.75rem;
+}
+.sl-markdown-content h2::before {
+	content: '';
+	display: block;
+	width: 2.25rem;
+	height: 0.3rem;
+	margin-bottom: 0.75rem;
+	border-radius: var(--radius-pill);
+	background: linear-gradient(90deg, var(--sl-color-accent), transparent);
+}
+
+/* Header: frosted glass over the content. */
+header.header {
+	background: var(--surface-glass);
+	backdrop-filter: blur(14px) saturate(1.4);
+	-webkit-backdrop-filter: blur(14px) saturate(1.4);
+	border-bottom: 1px solid var(--sl-color-hairline);
+}
+
+/* Sidebar: the current page is a soft pill. */
+.sidebar-content a {
+	border-radius: var(--radius-sm);
+	transition: background-color var(--dur-fast) ease, color var(--dur-fast) ease;
+}
+.sidebar-content a[aria-current='page'] {
+	background: var(--sl-color-accent-low);
+	color: var(--sl-color-accent-high);
+	font-weight: 600;
+}
+
+/* Links in prose: an underline that grows from the left on hover. */
+.sl-markdown-content a:not(.rbp-card, .rbp-btn) {
+	color: var(--sl-color-text-accent);
+	text-decoration: none;
+	background: linear-gradient(currentColor, currentColor) 0 100% / 100% 1px no-repeat;
+}
+@media (hover: hover) and (pointer: fine) {
+	.sl-markdown-content a:not(.rbp-card, .rbp-btn) {
+		background-size: 100% 1px;
+	}
+	.sl-markdown-content a:not(.rbp-card, .rbp-btn):hover {
+		background-size: 100% 2px;
+	}
+}
+
+.sl-markdown-content code:not(pre code) {
+	border-radius: 0.35rem;
+	padding: 0.1em 0.35em;
+	font-size: 0.88em;
+}
+
+/* Learners must see `=>` and `!=` as typed, not as ligatures. */
+/* `!important`: component styles use the `font` shorthand, which resets it. */
+code,
+pre,
+kbd,
+textarea,
+.expressive-code,
+.expressive-code * {
+	font-variant-ligatures: none !important;
+	font-feature-settings: 'calt' 0, 'liga' 0 !important;
+}
+
+/* Code frames from Expressive Code: rounder and softer. */
+.expressive-code .frame {
+	border-radius: var(--radius-md);
+	box-shadow: var(--shadow-card);
+}
+
+/* Shared button. Press feedback is a short scale. */
+.rbp-btn {
+	--btn-bg: var(--surface-2);
+	--btn-fg: var(--sl-color-white);
+	display: inline-flex;
+	align-items: center;
+	gap: 0.45rem;
+	min-height: 2.25rem;
+	padding: 0.35rem 0.9rem;
+	border: 1px solid var(--sl-color-hairline-light);
+	border-radius: var(--radius-pill);
+	background: var(--btn-bg);
+	color: var(--btn-fg);
+	font: 600 0.85rem/1 var(--font-body);
+	cursor: pointer;
+	user-select: none;
+	transition:
+		transform var(--dur-press) var(--ease-out),
+		background-color var(--dur-fast) ease,
+		border-color var(--dur-fast) ease;
+}
+.rbp-btn:active {
+	transform: scale(0.97);
+}
+.rbp-btn:focus-visible {
+	outline: 2px solid var(--ring);
+	outline-offset: 2px;
+}
+.rbp-btn[data-variant='primary'] {
+	--btn-bg: var(--sl-color-accent);
+	--btn-fg: #fff;
+	border-color: transparent;
+}
+:root[data-theme='light'] .rbp-btn[data-variant='primary'] {
+	--btn-fg: #fff;
+}
+.rbp-btn[disabled] {
+	opacity: 0.55;
+	cursor: progress;
+}
+@media (hover: hover) and (pointer: fine) {
+	.rbp-btn:hover {
+		border-color: var(--sl-color-gray-4);
+	}
+	.rbp-btn[data-variant='primary']:hover {
+		filter: brightness(1.08);
+	}
+}
+
+/* Small language dot. */
+.rbp-dot {
+	width: 0.55rem;
+	height: 0.55rem;
+	border-radius: 50%;
+	background: var(--dot, var(--sl-color-gray-3));
+	flex: none;
+}
+
+/* Home hero: a once-per-visit entrance. The title leads, the rest follows. */
+.hero {
+	background: var(--glow);
+	border-radius: var(--radius-lg);
+}
+.hero h1 {
+	font-size: clamp(2.6rem, 1.6rem + 4vw, 4.5rem);
+	line-height: 1.02;
+	background: linear-gradient(100deg, var(--sl-color-white) 30%, var(--sl-color-accent));
+	-webkit-background-clip: text;
+	background-clip: text;
+	color: transparent;
+}
+.hero h1,
+.hero .tagline,
+.hero .actions {
+	animation: rbp-hero-in 600ms var(--ease-out) both;
+}
+.hero h1 {
+	--rise: 14px;
+}
+.hero .tagline {
+	--rise: 10px;
+	animation-delay: 100ms;
+}
+.hero .actions {
+	--rise: 6px;
+	animation-delay: 170ms;
+}
+@keyframes rbp-hero-in {
+	from {
+		opacity: 0;
+		transform: translateY(var(--rise, 8px));
+	}
+}
+
+@media (prefers-reduced-motion: reduce) {
+	.rbp-btn:active {
+		transform: none;
+	}
+	.hero h1,
+	.hero .tagline,
+	.hero .actions {
+		animation-name: rbp-hero-fade;
+		animation-delay: 0ms;
+	}
+	@keyframes rbp-hero-fade {
+		from {
+			opacity: 0;
+		}
+	}
+}

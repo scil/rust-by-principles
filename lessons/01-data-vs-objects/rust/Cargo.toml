@@ -1,0 +1,16 @@
+[package]
+name = "lesson01-data-vs-objects"
+version = "0.1.0"
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[features]
+# CI turns this on to test the reference solution instead of the learner's file.
+solution = []
+
+[dev-dependencies]
+axum = "0.8"
+tokio = { version = "1", features = ["macros", "rt-multi-thread"] }
+tower = { version = "0.5", features = ["util"] }
+http-body-util = "0.1"

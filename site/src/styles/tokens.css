@@ -1,0 +1,97 @@
+/*
+ * Design tokens for Rust by Principles.
+ * Colors: "ember" (Rust orange) is the accent, "ink" and "paper" are the
+ * neutrals. Motion tokens follow Emil Kowalski's animation guidance.
+ */
+
+:root {
+	/* Motion */
+	--ease-out: cubic-bezier(0.23, 1, 0.32, 1);
+	--ease-in-out: cubic-bezier(0.77, 0, 0.175, 1);
+	--ease-drawer: cubic-bezier(0.32, 0.72, 0, 1);
+	/* A spring with a small bounce, sampled for CSS. Only for rare moments. */
+	--ease-spring: linear(0, 0.0156 1.2%, 0.0603 2.5%, 0.2402 5.5%, 0.4985 9.2%, 0.7556 13.4%, 0.9452 17.8%, 1.0573 22.3%, 1.0956 26.2%, 1.0991 29.4%, 1.0846 33.1%, 1.0315 42.2%, 1.0049 51.4%, 0.9963 62.2%, 1);
+	--dur-press: 120ms;
+	--dur-fast: 160ms;
+	--dur-ui: 220ms;
+	--dur-reveal: 280ms;
+	--dur-celebrate: 600ms;
+
+	/* Shape */
+	--radius-sm: 0.5rem;
+	--radius-md: 0.875rem;
+	--radius-lg: 1.25rem;
+	--radius-pill: 999px;
+
+	/* Type */
+	--font-display: 'Bricolage Grotesque Variable', 'PingFang SC', 'Microsoft YaHei', system-ui, sans-serif;
+	--font-body: 'Inter Variable', 'PingFang SC', 'Hiragino Sans GB', 'Microsoft YaHei', system-ui, sans-serif;
+	--font-code: 'JetBrains Mono Variable', ui-monospace, 'Cascadia Code', Consolas, monospace;
+	--sl-font: var(--font-body);
+	--sl-font-mono: var(--font-code);
+	--sl-line-height-headings: 1.15;
+
+	/* Language colors, used for small dots and the active tab */
+	--lang-rust: #f46623;
+	--lang-java: #e0863c;
+	--lang-js: #e6c229;
+	--lang-ts: #3b82d6;
+	--lang-php: #8a8fd6;
+
+	/* Ember accent, dark mode */
+	--ember-1: hsl(18, 100%, 92%);
+	--ember-2: hsl(18, 95%, 62%);
+	--ember-3: hsl(16, 60%, 18%);
+
+	--sl-color-accent-low: var(--ember-3);
+	--sl-color-accent: var(--ember-2);
+	--sl-color-accent-high: var(--ember-1);
+
+	/* Ink neutrals, dark mode: a warm blue-black */
+	--sl-color-white: hsl(30, 40%, 98%);
+	--sl-color-gray-1: hsl(30, 20%, 92%);
+	--sl-color-gray-2: hsl(30, 8%, 78%);
+	--sl-color-gray-3: hsl(230, 8%, 60%);
+	--sl-color-gray-4: hsl(230, 9%, 40%);
+	--sl-color-gray-5: hsl(230, 14%, 24%);
+	--sl-color-gray-6: hsl(230, 20%, 14%);
+	--sl-color-black: hsl(232, 24%, 9%);
+
+	--surface-1: hsl(232, 22%, 12%);
+	--surface-2: hsl(232, 20%, 15%);
+	--surface-glass: hsla(232, 24%, 9%, 0.72);
+	--ring: hsla(18, 95%, 62%, 0.45);
+	--good: hsl(152, 60%, 52%);
+	--good-low: hsla(152, 60%, 52%, 0.14);
+	--bad: hsl(352, 85%, 66%);
+	--bad-low: hsla(352, 85%, 66%, 0.14);
+	--glow: radial-gradient(60% 80% at 50% 0%, hsla(18, 100%, 60%, 0.18), transparent 70%);
+	--shadow-card: 0 1px 0 hsla(0, 0%, 100%, 0.04) inset, 0 12px 32px -12px hsla(232, 40%, 2%, 0.7);
+}
+
+:root[data-theme='light'] {
+	--ember-1: hsl(16, 80%, 30%);
+	--ember-2: hsl(16, 88%, 50%);
+	--ember-3: hsl(22, 100%, 93%);
+
+	--sl-color-white: hsl(232, 30%, 12%);
+	--sl-color-gray-1: hsl(232, 20%, 20%);
+	--sl-color-gray-2: hsl(232, 12%, 30%);
+	--sl-color-gray-3: hsl(232, 8%, 46%);
+	--sl-color-gray-4: hsl(30, 8%, 66%);
+	--sl-color-gray-5: hsl(32, 18%, 86%);
+	--sl-color-gray-6: hsl(36, 33%, 94%);
+	--sl-color-gray-7: hsl(40, 40%, 97%);
+	--sl-color-black: hsl(40, 50%, 99%);
+
+	--surface-1: hsl(40, 45%, 98%);
+	--surface-2: hsl(38, 38%, 95%);
+	--surface-glass: hsla(40, 50%, 99%, 0.78);
+	--ring: hsla(16, 88%, 50%, 0.35);
+	--good: hsl(152, 62%, 34%);
+	--good-low: hsla(152, 62%, 34%, 0.1);
+	--bad: hsl(352, 70%, 48%);
+	--bad-low: hsla(352, 70%, 48%, 0.08);
+	--glow: radial-gradient(60% 80% at 50% 0%, hsla(18, 100%, 60%, 0.14), transparent 70%);
+	--shadow-card: 0 1px 2px hsla(30, 30%, 20%, 0.06), 0 12px 28px -14px hsla(30, 40%, 20%, 0.18);
+}

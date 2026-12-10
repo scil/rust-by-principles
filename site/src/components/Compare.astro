@@ -1,0 +1,384 @@
+---
+// Rust on the left, one comparison language on the right. The comparison
+// language is the reader's choice, kept for every Compare on every page.
+// Only Rust runs: the other languages are there to read.
+import { Code } from '@astrojs/starlight/components';
+import { LANGS, source, type Lang, type SourceFile } from '../lib/lessons';
+import { localeOf, t } from '../lib/i18n';
+
+interface Props {
+	lesson: string;
+	/** File name without extension, the same in every language. */
+	name: string;
+	/** Languages to offer on the right. Default: all four. */
+	langs?: Lang[];
+}
+
+const { lesson, name, langs = ['java', 'js', 'ts', 'php'] } = Astro.props;
+const s = t(localeOf(Astro.url, import.meta.env.BASE_URL));
+const rust = source(lesson, 'rust', name);
+if (!rust) throw new Error(`Compare: no Rust file "${name}" in lesson ${lesson}`);
+const others = langs
+	.map((id) => source(lesson, id, name))
+	.filter((f): f is SourceFile => f !== undefined);
+const meta = (id: Lang) => LANGS.find((l) => l.id === id)!;
+
+// Collapse the Rust test module: it matters, but it is not the point here.
+function testRange(code: string): string | undefined {
+	const lines = code.trimEnd().split('\n');
+	const start = lines.findIndex((l) => l.startsWith('#[cfg(test)]'));
+	return start < 0 ? undefined : `${start + 1}-${lines.length}`;
+}
+const hasMain = /\nfn main\(\)|\nasync fn main\(\)/.test(rust.code);
+const hasTests = rust.code.includes('#[cfg(test)]');
+---
+
+<rbp-compare class:list={['rbp-compare', 'not-content', { solo: others.length === 0 }]}>
+	<section class="pane" data-lang="rust" style={`--dot:${meta('rust').color}`}>
+		<header class="bar">
+			<span class="who"><span class="rbp-dot"></span>Rust</span>
+			<span class="path" title={rust.path}>{rust.path.split('/').slice(-2).join('/')}</span>
+			<span class="actions">
+				{hasMain && (
+					<button class="rbp-btn" data-variant="primary" data-run="rust-bin" type="button">
+						<span class="spin" aria-hidden="true"></span><span class="label">{s.run}</span>
+					</button>
+				)}
+				{hasTests && (
+					<button class="rbp-btn" data-run="rust-test" type="button">
+						<span class="spin" aria-hidden="true"></span><span class="label">{s.test}</span>
+					</button>
+				)}
+			</span>
+		</header>
+		<Code code={rust.code.trimEnd()} lang="rust" collapse={testRange(rust.code)} wrap preserveIndent />
+		<template data-source>{rust.code}</template>
+		<div class="out" data-state="closed" aria-live="polite">
+			<div class="out-inner">
+				<div class="out-head"><span class="status"></span><span class="note">{s.playgroundNote}</span></div>
+				<pre class="out-text"></pre>
+			</div>
+		</div>
+	</section>
+
+	<section class="pane other" hidden={others.length === 0}>
+		<header class="bar">
+			<span class="who-label">{s.compareWith}</span>
+			<div class="tabs" role="tablist" aria-label={s.compareWith}>
+				{others.map((f) => (
+					<button role="tab" type="button" class="tab" data-tab={f.lang} style={`--dot:${meta(f.lang).color}`} aria-selected="false" tabindex="-1">
+						<span class="rbp-dot"></span>{meta(f.lang).label}
+					</button>
+				))}
+				<div class="tabs-active" aria-hidden="true">
+					{others.map((f) => (
+						<span class="tab" style={`--dot:${meta(f.lang).color}`}><span class="rbp-dot"></span>{meta(f.lang).label}</span>
+					))}
+				</div>
+			</div>
+		</header>
+		{others.map((f) => (
+			<div class="panel" role="tabpanel" data-panel={f.lang} data-lang={f.lang} hidden>
+				<Code code={f.code.trimEnd()} lang={meta(f.lang).shiki} title={f.path.split('/').pop()} wrap preserveIndent />
+			</div>
+		))}
+	</section>
+</rbp-compare>
+
+<script is:inline define:vars={{ s }}>
+	window.__rbpStrings = s;
+</script>
+
+<script>
+	import { runRust } from '../lib/runners';
+
+	const KEY = 'rbp:compare-lang';
+	const all = new Set<RbpCompare>();
+
+	class RbpCompare extends HTMLElement {
+		connectedCallback() {
+			all.add(this);
+			const tabs = [...this.querySelectorAll<HTMLButtonElement>('button[role=tab]')];
+			const saved = localStorage.getItem(KEY);
+			const first = tabs.find((b) => b.dataset.tab === saved) ?? tabs[0];
+			if (first) this.select(first.dataset.tab!, { instant: true });
+
+			tabs.forEach((b, i) => {
+				b.addEventListener('click', () => this.choose(b.dataset.tab!, false));
+				b.addEventListener('keydown', (e) => {
+					const step = e.key === 'ArrowRight' ? 1 : e.key === 'ArrowLeft' ? -1 : 0;
+					if (!step) return;
+					e.preventDefault();
+					const next = tabs[(i + step + tabs.length) % tabs.length];
+					next.focus();
+					this.choose(next.dataset.tab!, true);
+				});
+			});
+			this.querySelectorAll<HTMLButtonElement>('[data-run]').forEach((b) =>
+				b.addEventListener('click', () => this.run(b)),
+			);
+			new ResizeObserver(() => this.placeIndicator(true)).observe(this);
+		}
+
+		disconnectedCallback() {
+			all.delete(this);
+		}
+
+		/** A reader's choice: remember it and apply it to every Compare. */
+		choose(lang: string, instant: boolean) {
+			localStorage.setItem(KEY, lang);
+			for (const c of all) c.select(lang, { instant: instant || c !== this });
+		}
+
+		select(lang: string, { instant }: { instant: boolean }) {
+			const tab = this.querySelector<HTMLButtonElement>(`button[data-tab="${lang}"]`);
+			if (!tab) return;
+			this.querySelectorAll<HTMLButtonElement>('button[role=tab]').forEach((b) => {
+				const on = b === tab;
+				b.setAttribute('aria-selected', String(on));
+				b.tabIndex = on ? 0 : -1;
+			});
+			this.querySelectorAll<HTMLElement>('[data-panel]').forEach((p) => (p.hidden = p.dataset.panel !== lang));
+			this.placeIndicator(instant);
+		}
+
+		/** The active tab is a clipped copy of the tab row, so the highlight
+		 * slides between tabs without animating layout. */
+		placeIndicator(instant: boolean) {
+			const row = this.querySelector<HTMLElement>('.tabs');
+			const overlay = this.querySelector<HTMLElement>('.tabs-active');
+			const tab = this.querySelector<HTMLElement>('button[aria-selected=true]');
+			if (!row || !overlay || !tab) return;
+			const left = tab.offsetLeft - overlay.offsetLeft;
+			const right = overlay.offsetWidth - left - tab.offsetWidth;
+			overlay.toggleAttribute('data-instant', instant);
+			overlay.style.clipPath = `inset(0 ${right}px 0 ${left}px round 999px)`;
+		}
+
+		async run(button: HTMLButtonElement) {
+			const kind = button.dataset.run!;
+			const pane = button.closest('.pane')!;
+			const code = pane.querySelector<HTMLTemplateElement>('template[data-source]')!.innerHTML;
+			const out = pane.querySelector<HTMLElement>('.out')!;
+			const s = (window as any).__rbpStrings;
+			button.disabled = true;
+			button.dataset.busy = '';
+			button.querySelector('.label')!.textContent = s.running;
+			try {
+				const source = decode(code);
+				const result = await runRust(source, kind === 'rust-test');
+				const text = [result.stdout.trimEnd(), result.stderr.trim()].filter((p) => p.trim()).join('\n\n');
+				this.openOut(out, result.ok, text, result.ok ? s.ok : s.failed);
+			} catch (e) {
+				this.openOut(out, false, String(e), s.failed);
+			} finally {
+				button.disabled = false;
+				delete button.dataset.busy;
+				button.querySelector('.label')!.textContent = kind === 'rust-test' ? s.test : s.run;
+			}
+		}
+
+		openOut(out: HTMLElement, ok: boolean, text: string, status: string) {
+			out.querySelector('.out-text')!.textContent = text;
+			const badge = out.querySelector<HTMLElement>('.status')!;
+			badge.textContent = status;
+			badge.dataset.ok = String(ok);
+			out.dataset.state = 'open';
+		}
+
+	}
+
+	function decode(html: string): string {
+		const t = document.createElement('textarea');
+		t.innerHTML = html;
+		return t.value;
+	}
+
+	customElements.define('rbp-compare', RbpCompare);
+</script>
+
+<style>
+	.rbp-compare {
+		display: grid;
+		grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+		gap: 1rem;
+		margin-block: 1.75rem;
+		align-items: start;
+	}
+	.rbp-compare.solo {
+		grid-template-columns: minmax(0, 1fr);
+	}
+	@media (max-width: 72rem) {
+		.rbp-compare {
+			grid-template-columns: minmax(0, 1fr);
+		}
+	}
+	.pane {
+		position: relative;
+		min-width: 0;
+		padding: 0.75rem;
+		border: 1px solid var(--sl-color-hairline-light);
+		border-radius: var(--radius-lg);
+		background: var(--surface-1);
+		box-shadow: var(--shadow-card);
+	}
+	.pane[data-lang='rust'] {
+		background-image: var(--glow);
+	}
+	.bar {
+		display: flex;
+		align-items: center;
+		gap: 0.6rem;
+		min-height: 2.5rem;
+		margin-bottom: 0.6rem;
+		flex-wrap: wrap;
+	}
+	.who {
+		display: inline-flex;
+		align-items: center;
+		gap: 0.45rem;
+		font: 700 1rem/1 var(--font-display);
+		color: var(--sl-color-white);
+	}
+	.who-label {
+		font-size: 0.8rem;
+		color: var(--sl-color-gray-3);
+	}
+	.path {
+		font: 0.75rem var(--font-code);
+		color: var(--sl-color-gray-3);
+		overflow: hidden;
+		text-overflow: ellipsis;
+		white-space: nowrap;
+	}
+	.actions {
+		margin-inline-start: auto;
+		display: flex;
+		gap: 0.4rem;
+	}
+
+	/* Tabs */
+	.tabs {
+		position: relative;
+		display: flex;
+		gap: 0.15rem;
+		padding: 0.2rem;
+		border-radius: var(--radius-pill);
+		background: var(--surface-2);
+		border: 1px solid var(--sl-color-hairline-light);
+	}
+	.tab {
+		display: inline-flex;
+		align-items: center;
+		gap: 0.4rem;
+		min-height: 2rem;
+		padding: 0.25rem 0.8rem;
+		border: 0;
+		border-radius: var(--radius-pill);
+		background: none;
+		color: var(--sl-color-gray-2);
+		font: 600 0.82rem/1 var(--font-body);
+		cursor: pointer;
+	}
+	.tab:focus-visible {
+		outline: 2px solid var(--ring);
+		outline-offset: 1px;
+	}
+	.tabs-active {
+		position: absolute;
+		inset: 0.2rem;
+		display: flex;
+		gap: 0.15rem;
+		pointer-events: none;
+		clip-path: inset(0 100% 0 0 round 999px);
+		transition: clip-path var(--dur-ui) var(--ease-out);
+	}
+	.tabs-active[data-instant] {
+		transition: none;
+	}
+	.tabs-active .tab {
+		background: var(--sl-color-gray-6);
+		color: var(--sl-color-white);
+		box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--dot) 55%, transparent);
+	}
+	:root[data-theme='light'] .tabs-active .tab {
+		background: #fff;
+	}
+
+	/* Spinner: constant motion, so linear. */
+	.spin {
+		display: none;
+		width: 0.8rem;
+		height: 0.8rem;
+		border: 2px solid currentColor;
+		border-right-color: transparent;
+		border-radius: 50%;
+		animation: rbp-spin 0.7s linear infinite;
+	}
+	[data-busy] .spin {
+		display: inline-block;
+	}
+	@keyframes rbp-spin {
+		to {
+			transform: rotate(360deg);
+		}
+	}
+
+	/* Output: an accordion. It grows from zero rows and fades in. */
+	.out {
+		display: grid;
+		grid-template-rows: 0fr;
+		opacity: 0;
+		transition:
+			grid-template-rows var(--dur-reveal) var(--ease-out),
+			opacity var(--dur-ui) var(--ease-out);
+	}
+	.out[data-state='open'] {
+		grid-template-rows: 1fr;
+		opacity: 1;
+	}
+	.out-inner {
+		overflow: hidden;
+		min-height: 0;
+	}
+	.out-head {
+		display: flex;
+		align-items: center;
+		gap: 0.6rem;
+		margin-top: 0.75rem;
+		font-size: 0.75rem;
+		color: var(--sl-color-gray-3);
+	}
+	.status {
+		padding: 0.15rem 0.55rem;
+		border-radius: var(--radius-pill);
+		font-weight: 700;
+		color: var(--good);
+		background: var(--good-low);
+	}
+	.status[data-ok='false'] {
+		color: var(--bad);
+		background: var(--bad-low);
+	}
+	.out-text {
+		margin: 0.5rem 0 0;
+		padding: 0.75rem 0.9rem;
+		max-height: 22rem;
+		overflow: auto;
+		border-radius: var(--radius-md);
+		background: var(--sl-color-gray-6);
+		font: 0.8rem/1.6 var(--font-code);
+		color: var(--sl-color-gray-1);
+		white-space: pre-wrap;
+	}
+
+	@media (prefers-reduced-motion: reduce) {
+		.tabs-active,
+		.out {
+			transition: opacity var(--dur-fast) ease;
+		}
+		.spin {
+			animation-duration: 1.6s;
+		}
+	}
+</style>

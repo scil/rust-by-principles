@@ -1,0 +1,99 @@
+---
+// "Rust in the wild": one real project that applies the principle.
+interface Props {
+	project: string;
+	item: string;
+	href: string;
+	kind: 'enum' | 'trait' | 'smell';
+}
+const { project, item, href, kind } = Astro.props;
+---
+
+<a class="rbp-card not-content" href={href} data-kind={kind}>
+	<span class="top">
+		<span class="project">{project}</span>
+		<span class="kind">{kind}</span>
+	</span>
+	<code class="item">{item}</code>
+	<span class="text"><slot /></span>
+	<span class="arrow" aria-hidden="true">↗</span>
+</a>
+
+<style>
+	.rbp-card {
+		position: relative;
+		display: flex;
+		flex-direction: column;
+		gap: 0.4rem;
+		padding: 1rem 1.1rem;
+		border-radius: var(--radius-lg);
+		border: 1px solid var(--sl-color-hairline-light);
+		background: var(--surface-1);
+		box-shadow: var(--shadow-card);
+		color: var(--sl-color-gray-2);
+		text-decoration: none;
+		transition:
+			transform var(--dur-fast) var(--ease-out),
+			border-color var(--dur-fast) ease;
+	}
+	.rbp-card:active {
+		transform: scale(0.99);
+	}
+	@media (hover: hover) and (pointer: fine) {
+		.rbp-card:hover {
+			transform: translateY(-2px);
+			border-color: var(--sl-color-accent);
+		}
+		.rbp-card:hover .arrow {
+			transform: translate(2px, -2px);
+			color: var(--sl-color-accent);
+		}
+	}
+	.top {
+		display: flex;
+		justify-content: space-between;
+		align-items: center;
+	}
+	.project {
+		font: 700 0.95rem var(--font-display);
+		color: var(--sl-color-white);
+	}
+	.kind {
+		font: 600 0.68rem var(--font-code);
+		text-transform: uppercase;
+		letter-spacing: 0.06em;
+		padding: 0.1rem 0.5rem;
+		border-radius: var(--radius-pill);
+		background: var(--sl-color-accent-low);
+		color: var(--sl-color-accent-high);
+	}
+	[data-kind='smell'] .kind {
+		background: var(--bad-low);
+		color: var(--bad);
+	}
+	.item {
+		width: fit-content;
+		font-size: 0.78rem;
+	}
+	.text {
+		font-size: 0.88rem;
+		line-height: 1.55;
+	}
+	.arrow {
+		position: absolute;
+		right: 1rem;
+		bottom: 0.8rem;
+		color: var(--sl-color-gray-4);
+		transition: transform var(--dur-fast) var(--ease-out), color var(--dur-fast) ease;
+	}
+	@media (prefers-reduced-motion: reduce) {
+		.rbp-card,
+		.arrow {
+			transition: border-color var(--dur-fast) ease, color var(--dur-fast) ease;
+		}
+		.rbp-card:hover,
+		.rbp-card:hover .arrow {
+			transform: none;
+		}
+	}
+</style>

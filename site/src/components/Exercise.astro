@@ -1,0 +1,362 @@
+---
+// An exercise the reader solves in the browser. The code and tests are the
+// real files of the lesson crate; `cargo test` runs the same tests locally.
+import { Code } from '@astrojs/starlight/components';
+import { sourceAt } from '../lib/lessons';
+import { localeOf, t } from '../lib/i18n';
+
+interface Props {
+	/** Lesson folder, for example `01-data-vs-objects`. */
+	lesson: string;
+}
+
+const { lesson } = Astro.props;
+const s = t(localeOf(Astro.url, import.meta.env.BASE_URL));
+const base = `lessons/${lesson}/rust`;
+const starter = sourceAt(`${base}/src/exercise.rs`)
+	.split('\n')
+	.filter((l) => !l.includes('@local-only'))
+	.join('\n')
+	.trimEnd();
+const tests = sourceAt(`${base}/src/exercise_tests.rs`).trimEnd();
+const solution = sourceAt(`${base}/solutions/exercise.rs`)
+	.split('\n')
+	.filter((l) => !/^#\[(cfg\(test\)|path)/.test(l) && l !== 'mod tests;')
+	.join('\n')
+	.trimEnd();
+const testCount = (tests.match(/#\[test\]/g) ?? []).length;
+---
+
+<rbp-exercise class="rbp-exercise not-content" data-key={`rbp:exercise:${lesson}`}>
+	<div class="editor">
+		<div class="editor-bar">
+			<span class="file">src/exercise.rs</span>
+			<span class="saved">{s.saved}</span>
+		</div>
+		<textarea spellcheck="false" autocapitalize="off" autocomplete="off" aria-label="src/exercise.rs">{starter}</textarea>
+		<template data-starter>{starter}</template>
+		<template data-tests>{tests}</template>
+	</div>
+
+	<div class="controls">
+		<button class="rbp-btn" data-variant="primary" data-action="run" type="button">
+			<span class="spin" aria-hidden="true"></span><span class="label">{s.runTests}</span>
+		</button>
+		<button class="rbp-btn" data-action="reset" type="button">{s.reset}</button>
+		<span class="keys"><kbd>Ctrl</kbd> + <kbd>Enter</kbd></span>
+	</div>
+
+	<ol class="results" aria-live="polite">
+		{Array.from({ length: testCount }, () => <li class="pending"></li>)}
+	</ol>
+	<p class="message" aria-live="polite"></p>
+	<pre class="errors" hidden></pre>
+
+	<details class="solution">
+		<summary>{s.solution}</summary>
+		<div class="solution-body">
+			<Code code={solution} lang="rust" title="solutions/exercise.rs" />
+		</div>
+	</details>
+</rbp-exercise>
+
+<script is:inline define:vars={{ s }}>
+	window.__rbpExerciseStrings = s;
+</script>
+
+<script>
+	import { runRust, parseTests } from '../lib/runners';
+
+	function decode(html: string): string {
+		const t = document.createElement('textarea');
+		t.innerHTML = html;
+		return t.value;
+	}
+
+	class RbpExercise extends HTMLElement {
+		connectedCallback() {
+			const area = this.querySelector('textarea')!;
+			const key = this.dataset.key!;
+			const saved = localStorage.getItem(key);
+			if (saved) area.value = saved;
+			area.addEventListener('input', () => localStorage.setItem(key, area.value));
+			area.addEventListener('keydown', (e) => {
+				if (e.key === 'Tab' && !e.shiftKey) {
+					e.preventDefault();
+					area.setRangeText('    ', area.selectionStart, area.selectionEnd, 'end');
+					localStorage.setItem(key, area.value);
+				} else if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) {
+					e.preventDefault();
+					this.run();
+				}
+			});
+			this.querySelector('[data-action=run]')!.addEventListener('click', () => this.run());
+			this.querySelector('[data-action=reset]')!.addEventListener('click', () => {
+				area.value = decode(this.querySelector<HTMLTemplateElement>('template[data-starter]')!.innerHTML);
+				localStorage.removeItem(key);
+				this.clear();
+			});
+		}
+
+		clear() {
+			this.querySelectorAll('.results li').forEach((li) => {
+				li.className = 'pending';
+				li.textContent = '';
+			});
+			this.querySelector('.message')!.textContent = '';
+			this.querySelector<HTMLElement>('.errors')!.hidden = true;
+			delete this.dataset.passed;
+		}
+
+		async run() {
+			const s = (window as any).__rbpExerciseStrings;
+			const button = this.querySelector<HTMLButtonElement>('[data-action=run]')!;
+			if (button.disabled) return;
+			const code = this.querySelector('textarea')!.value;
+			const tests = decode(this.querySelector<HTMLTemplateElement>('template[data-tests]')!.innerHTML);
+			const full = `${code}\n\n#[cfg(test)]\nmod tests {\n${tests}\n}\n`;
+
+			this.clear();
+			button.disabled = true;
+			button.dataset.busy = '';
+			button.querySelector('.label')!.textContent = s.running;
+			try {
+				const result = await runRust(full, true);
+				const lines = parseTests(result.stdout);
+				const items = [...this.querySelectorAll<HTMLLIElement>('.results li')];
+				const errors = this.querySelector<HTMLElement>('.errors')!;
+				if (lines.length === 0) {
+					this.querySelector('.message')!.textContent = s.compileError;
+					items.forEach((li) => (li.className = 'bad'));
+					errors.textContent = result.stderr;
+					errors.hidden = false;
+					return;
+				}
+				lines.forEach((line, i) => {
+					const li = items[i];
+					if (!li) return;
+					li.className = line.ok ? 'good' : 'bad';
+					li.textContent = line.name;
+					li.style.setProperty('--i', String(i));
+				});
+				if (lines.every((l) => l.ok)) {
+					this.querySelector('.message')!.textContent = s.allPassed;
+					this.dataset.passed = '';
+				} else {
+					errors.textContent = result.stdout.slice(result.stdout.indexOf('failures:')).trim();
+					errors.hidden = false;
+				}
+			} catch (e) {
+				this.querySelector('.message')!.textContent = String(e);
+			} finally {
+				button.disabled = false;
+				delete button.dataset.busy;
+				button.querySelector('.label')!.textContent = s.runTests;
+			}
+		}
+	}
+
+	customElements.define('rbp-exercise', RbpExercise);
+</script>
+
+<style>
+	.rbp-exercise {
+		display: block;
+		margin-block: 1.5rem;
+		padding: 1rem;
+		border: 1px solid var(--sl-color-hairline-light);
+		border-radius: var(--radius-lg);
+		background: var(--surface-1);
+		box-shadow: var(--shadow-card);
+	}
+	.editor {
+		border-radius: var(--radius-md);
+		background: var(--sl-color-gray-6);
+		overflow: hidden;
+		border: 1px solid var(--sl-color-hairline-light);
+		transition: border-color var(--dur-fast) ease;
+	}
+	.editor:focus-within {
+		border-color: var(--sl-color-accent);
+	}
+	.editor-bar {
+		display: flex;
+		justify-content: space-between;
+		gap: 1rem;
+		padding: 0.45rem 0.9rem;
+		font-size: 0.72rem;
+		color: var(--sl-color-gray-3);
+		border-bottom: 1px solid var(--sl-color-hairline-light);
+	}
+	.file {
+		font-family: var(--font-code);
+		color: var(--sl-color-gray-2);
+	}
+	textarea {
+		display: block;
+		width: 100%;
+		min-height: 24rem;
+		padding: 0.9rem;
+		border: 0;
+		resize: vertical;
+		background: transparent;
+		color: var(--sl-color-gray-1);
+		font: 0.82rem/1.65 var(--font-code);
+		tab-size: 4;
+		outline: none;
+	}
+	.controls {
+		display: flex;
+		align-items: center;
+		gap: 0.5rem;
+		margin-top: 0.85rem;
+	}
+	.keys {
+		margin-inline-start: auto;
+		font-size: 0.72rem;
+		color: var(--sl-color-gray-3);
+	}
+	kbd {
+		padding: 0.05rem 0.35rem;
+		border: 1px solid var(--sl-color-hairline-light);
+		border-radius: 0.3rem;
+		font: 0.7rem var(--font-code);
+	}
+
+	/* Test results: one chip per test. Results arrive together, as one
+	 * group: they are the answer to one click. */
+	.results {
+		display: flex;
+		flex-wrap: wrap;
+		gap: 0.4rem;
+		margin: 0.9rem 0 0;
+		padding: 0;
+		list-style: none;
+	}
+	.results li {
+		display: inline-flex;
+		align-items: center;
+		gap: 0.4rem;
+		min-height: 1.75rem;
+		padding: 0.2rem 0.7rem;
+		border-radius: var(--radius-pill);
+		font-size: 0.78rem;
+		transition:
+			background-color var(--dur-ui) var(--ease-out),
+			color var(--dur-ui) var(--ease-out);
+	}
+	.results li::before {
+		content: '';
+		width: 0.5rem;
+		height: 0.5rem;
+		border-radius: 50%;
+		background: currentColor;
+	}
+	.results li.pending {
+		min-width: 3rem;
+		color: var(--sl-color-gray-4);
+		background: var(--sl-color-gray-6);
+	}
+	.results li.good {
+		color: var(--good);
+		background: var(--good-low);
+	}
+	.results li.bad {
+		color: var(--bad);
+		background: var(--bad-low);
+	}
+
+	.message {
+		min-height: 1.4em;
+		margin: 0.75rem 0 0;
+		font-weight: 600;
+		color: var(--sl-color-white);
+	}
+	/* Delight, allowed here: passing an exercise is rare. */
+	[data-passed] .message {
+		color: var(--good);
+		animation: rbp-pop var(--dur-celebrate) var(--ease-spring) both;
+	}
+	[data-passed] .results li {
+		animation: rbp-pop var(--dur-celebrate) var(--ease-spring) both;
+		animation-delay: calc(var(--i, 0) * 45ms);
+	}
+	@keyframes rbp-pop {
+		from {
+			transform: scale(0.92);
+			opacity: 0.4;
+		}
+	}
+
+	.errors {
+		margin: 0.6rem 0 0;
+		padding: 0.75rem 0.9rem;
+		max-height: 20rem;
+		overflow: auto;
+		border-radius: var(--radius-md);
+		background: var(--sl-color-gray-6);
+		font: 0.76rem/1.55 var(--font-code);
+		color: var(--sl-color-gray-1);
+		white-space: pre-wrap;
+	}
+
+	.spin {
+		display: none;
+		width: 0.8rem;
+		height: 0.8rem;
+		border: 2px solid currentColor;
+		border-right-color: transparent;
+		border-radius: 50%;
+		animation: rbp-spin 0.7s linear infinite;
+	}
+	[data-busy] .spin {
+		display: inline-block;
+	}
+	@keyframes rbp-spin {
+		to {
+			transform: rotate(360deg);
+		}
+	}
+
+	.solution {
+		margin-top: 1rem;
+		border-top: 1px dashed var(--sl-color-hairline-light);
+		padding-top: 0.75rem;
+	}
+	.solution summary {
+		cursor: pointer;
+		font-weight: 600;
+		color: var(--sl-color-gray-2);
+		width: fit-content;
+	}
+	.solution-body {
+		margin-top: 0.6rem;
+	}
+	/* The solution panel opens as an accordion. */
+	.solution::details-content {
+		block-size: 0;
+		overflow: clip;
+		opacity: 0;
+		transition:
+			block-size var(--dur-reveal) var(--ease-out),
+			opacity var(--dur-ui) var(--ease-out),
+			content-visibility var(--dur-reveal) allow-discrete;
+	}
+	.solution[open]::details-content {
+		block-size: auto;
+		opacity: 1;
+	}
+	.rbp-exercise {
+		interpolate-size: allow-keywords;
+	}
+
+	@media (prefers-reduced-motion: reduce) {
+		[data-passed] .message,
+		[data-passed] .results li {
+			animation: none;
+		}
+		.solution::details-content {
+			transition: opacity var(--dur-fast) ease;
+		}
+	}
+</style>

@@ -1,62 +1,89 @@
 name: CI
 
+# A push that changes only documentation runs no CI.
 on:
   push:
     branches: [main]
+    paths-ignore: ['docs/**', '**.md', 'LICENSE*', '.claude/**']
   pull_request:
+    paths-ignore: ['docs/**', '**.md', 'LICENSE*', '.claude/**']
   workflow_dispatch:
+    inputs:
+      force:
+        description: Test every lesson, also code that already passed
+        type: boolean
+        default: false
 
 permissions:
   contents: read
 
 jobs:
-  rust:
+  # One job per language. Each job tests only the lessons whose code changed since
+  # the last pass (scripts/ci-pass.sh). With nothing to test, the job skips its setup.
+  test:
+    strategy:
+      fail-fast: false
+      matrix:
+        lang: [rust, java, js, ts, php]
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - uses: dtolnay/rust-toolchain@stable
-      - uses: Swatinem/rust-cache@v2
-      # `--all-features` turns on `solution`, so the exercises test the reference solutions.
-      - run: cargo test --workspace --all-targets --all-features
 
-  java:
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-java@v4
+      - uses: actions/cache/restore@v4
+        with:
+          path: .ci-pass
+          key: ci-pass-${{ matrix.lang }}-${{ github.run_id }}
+          restore-keys: ci-pass-${{ matrix.lang }}-
+
+      - id: todo
+        env:
+          CI_FORCE: ${{ inputs.force && '1' || '0' }}
+        run: |
+          lessons=$(scripts/ci-pass.sh todo ${{ matrix.lang }} | xargs)
+          echo "lessons=$lessons" >> "$GITHUB_OUTPUT"
+          echo "To test: ${lessons:-nothing, all code already passed}"
+
+      - if: matrix.lang == 'rust' && steps.todo.outputs.lessons != ''
+        uses: dtolnay/rust-toolchain@stable
+      - if: matrix.lang == 'rust' && steps.todo.outputs.lessons != ''
+        uses: Swatinem/rust-cache@v2
+      - if: matrix.lang == 'java' && steps.todo.outputs.lessons != ''
+        uses: actions/setup-java@v4
         with:
           distribution: temurin
           java-version: '17'
-      - name: Test every lesson
-        run: |
-          for dir in lessons/*/java; do
-            (cd "$dir" && javac -d out *.java && java -cp out LessonTest)
-          done
-
-  node:
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - if: (matrix.lang == 'js' || matrix.lang == 'ts') && steps.todo.outputs.lessons != ''
+        uses: actions/setup-node@v4
         with:
           node-version: '24'
-      - name: Test every lesson
-        run: |
-          for dir in lessons/*/js; do (cd "$dir" && node --test); done
-          for dir in lessons/*/ts; do
-            (cd "$dir" && npm install --no-audit --no-fund && npx tsc --noEmit && node --test)
-          done
-
-  php:
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v4
-      - uses: shivammathur/setup-php@v2
+      - if: matrix.lang == 'php' && steps.todo.outputs.lessons != ''
+        uses: shivammathur/setup-php@v2
         with:
           php-version: '8.4'
-      - name: Test every lesson
+
+      - if: steps.todo.outputs.lessons != ''
         run: |
-          for dir in lessons/*/php; do (cd "$dir" && php lesson_test.php); done
+          for lesson in ${{ steps.todo.outputs.lessons }}; do
+            dir="lessons/$lesson/${{ matrix.lang }}"
+            echo "::group::$dir"
+            case ${{ matrix.lang }} in
+              # `--all-features` turns on `solution`, so the exercise tests the reference solution.
+              rust) pkg=$(sed -n 's/^name *= *"\(.*\)"/\1/p' "$dir/Cargo.toml" | head -1)
+                    cargo test -p "$pkg" --all-targets --all-features ;;
+              java) (cd "$dir" && javac -d out *.java && java -cp out LessonTest) ;;
+              js)   (cd "$dir" && node --test) ;;
+              ts)   (cd "$dir" && npm install --no-audit --no-fund && npx tsc --noEmit && node --test) ;;
+              php)  (cd "$dir" && php lesson_test.php) ;;
+            esac
+            echo "::endgroup::"
+          done
+          scripts/ci-pass.sh mark ${{ matrix.lang }} ${{ steps.todo.outputs.lessons }}
+
+      - if: steps.todo.outputs.lessons != ''
+        uses: actions/cache/save@v4
+        with:
+          path: .ci-pass
+          key: ci-pass-${{ matrix.lang }}-${{ github.run_id }}-${{ github.run_attempt }}
 
   site:
     runs-on: ubuntu-latest
@@ -78,7 +105,7 @@ jobs:
 
   deploy:
     if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
-    needs: [rust, java, node, php, site]
+    needs: [test, site]
     runs-on: ubuntu-latest
     permissions:
       pages: write

@@ -15,7 +15,7 @@ description: How to write a Rust by Principles lesson. Use before adding or chan
 4. **Write the code**, following the conventions below. Done when `cargo test --workspace --all-targets --all-features` passes, the plain `cargo test -p <crate>` is red on the exercise, and each comparison language has its test file.
 5. **Write the English page, then the Chinese page.** Use the page structure below. Done when both pages build with `pnpm -C site build`.
 6. **Check in the browser.** Start the site, then click Run and Test on every Rust pane, and run the exercise red then green. Done when every button gives the expected output.
-7. **Commit and push.** CI runs the tests of all five languages and deploys. Done when the CI run on the push is green.
+7. **Commit and push.** CI tests the changed lesson code in all five languages and deploys. Done when the CI run on the push is green.
 
 ## Page structure
 

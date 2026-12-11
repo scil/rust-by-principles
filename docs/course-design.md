@@ -35,7 +35,7 @@ Axum code still appears in lessons. The page shows a runnable model of the idea 
 
 ## Testing
 
-CI tests every lesson in all five languages on every push, then deploys the site. Before a push, the authors do not repeat those tests locally: CI is the check.
+CI tests the code of a lesson in one language only when that code changed since its last pass. `scripts/ci-pass.sh` keeps a pass marker per lesson and language in the Actions cache, named after a hash of the tested files. A push that changes only documentation runs no CI. A manual run with the `force` input tests everything, for example after a new Rust release. Before a push, the authors do not repeat those tests locally: CI is the check.
 
 ## Design
 

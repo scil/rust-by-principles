@@ -52,7 +52,7 @@ site/                     the Astro Starlight site; it imports the lesson files
 docs/resources.md         sources, and what their licenses allow
 ```
 
-The site imports every code example from `lessons/`. There is no second copy of the code, and CI tests all of it before each deploy.
+The site imports every code example from `lessons/`. There is no second copy of the code, and CI tests each example before it goes live.
 
 ## License
 

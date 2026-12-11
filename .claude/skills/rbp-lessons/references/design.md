@@ -1,6 +1,6 @@
 # Design and motion
 
-The look is our own: lively, modern, with smooth motion. Tokens live in `site/src/styles/tokens.css`: colors (the "ember" accent, "ink" and "paper" neutrals, one color per language), radii, fonts and motion curves. Shared styles live in `site/src/styles/global.css`. Extend these files. A new component uses the existing tokens.
+The look is our own: lively, modern, with smooth motion. The tokens are in `site/src/styles/tokens.css`: colors (the "ember" accent, "ink" and "paper" neutrals, one color per language), radii, fonts and motion curves. The shared styles are in `site/src/styles/global.css`. Extend these files. A new component uses the existing tokens.
 
 ## Motion
 

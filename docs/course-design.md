@@ -31,7 +31,7 @@ The course teaches Rust principle-first. Each lesson starts from a programming p
 
 ## Axum and other crates outside the Playground
 
-Axum code still appears in lessons. The page shows a runnable model of the idea with no dependencies, for example a small `IntoResponse` trait. The real Axum version lives in the lesson crate's `examples/`. It calls the router with `tower::ServiceExt::oneshot`, with no network, so `cargo test` runs it locally and in CI.
+Axum code still appears in lessons. The page shows a runnable model of the idea with no dependencies, for example a small `IntoResponse` trait. The real Axum version is in the lesson crate's `examples/`. It calls the router with `tower::ServiceExt::oneshot`, with no network, so `cargo test` runs it locally and in CI.
 
 ## Testing
 

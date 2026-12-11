@@ -96,3 +96,41 @@ Casey Muratori 在 C++ 里把"整洁的"对象风格和一个普通的 `switch` 
 ```sh
 cargo test -p lesson01-data-vs-objects
 ```
+
+## 术语
+
+- 数据结构（data structure）：暴露数据、自身几乎没有行为的类型。在 Rust 里通常是 `enum`，或字段公开的结构体。
+- 对象（object）：隐藏数据、对外提供方法的类型。在 Rust 里就是实现了某个 trait 的类型。
+- 穷尽匹配（exhaustive match）：覆盖所有变体的 `match`。漏掉任何一个变体，编译器都会拒绝。
+- 默认方法（default method）：trait 里带有方法体的方法。实现该 trait 的类型可以不写它。
+- 动态分发（dynamic dispatch）：`dyn Trait` 在运行时通过方法表决定调用哪个方法。
+- 表达式问题（expression problem）：既想新增类型、又想新增操作，而且都不改旧代码。
+
+## 自测
+
+1. 你的应用从支付服务商读取支付状态：待支付、已支付、已退款、失败。你会针对这些状态写很多报表。支付状态该用枚举还是 trait？
+
+   <details>
+   <summary>答案</summary>
+
+   枚举。集合由支付服务商规定，是封闭的；而新报表是新操作，每张报表就是多一个带 `match` 的函数。
+
+   </details>
+
+2. 你写一个把日志发送给"导出器"的库。用户会自己添加导出器，比如写到文件或发到云服务。导出器该用枚举还是 trait？
+
+   <details>
+   <summary>答案</summary>
+
+   trait。新增类型的是别人，集合是开放的。每个用户写一个结构体和一个 `impl`，你的库不用改。
+
+   </details>
+
+3. 你要给 `Tool` trait 新增一个 `cost()` 操作。别人已经写了很多工具，他们的代码必须继续能编译。哪个 Rust 特性能帮你？
+
+   <details>
+   <summary>答案</summary>
+
+   默认方法。在 trait 里给 `cost()` 一个方法体，比如返回零。旧工具沿用默认实现，新工具可以覆盖它。
+
+   </details>

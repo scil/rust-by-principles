@@ -96,3 +96,41 @@ On your machine, the same exercise is `lessons/01-data-vs-objects/rust/src/exerc
 ```sh
 cargo test -p lesson01-data-vs-objects
 ```
+
+## Terms
+
+- Data structure: a type that shows its data and has little behavior of its own. In Rust, often an `enum`, or a struct with public fields.
+- Object: a type that hides its data and offers methods. In Rust, a type that implements a trait.
+- Exhaustive match: a `match` that covers every variant. The compiler rejects a `match` that misses one.
+- Default method: a trait method with a body. A type that implements the trait can skip it.
+- Dynamic dispatch: `dyn Trait` picks the method at run time, through a table of methods.
+- Expression problem: the wish to add new types and new operations, both without a change to old code.
+
+## Check yourself
+
+1. Your app reads a payment status from a payment provider: pending, paid, refunded or failed. You will write many reports on these statuses. Is the status an enum or a trait?
+
+   <details>
+   <summary>Answer</summary>
+
+   An enum. The provider defines the set, so it is closed, and new reports are new operations. Each report is one more function with a `match`.
+
+   </details>
+
+2. You write a library that sends logs to an exporter. Your users will add their own exporters, for example to a file or to a cloud service. Is the exporter an enum or a trait?
+
+   <details>
+   <summary>Answer</summary>
+
+   A trait. Other people add types, so the set is open. Each user writes one struct and one `impl`, and your library does not change.
+
+   </details>
+
+3. You must add a `cost()` operation to the `Tool` trait. Other people already wrote tools, and their code must keep compiling. Which Rust feature helps?
+
+   <details>
+   <summary>Answer</summary>
+
+   A default method. Give `cost()` a body in the trait, for example one that returns zero. Old tools keep the default, and new tools can override it.
+
+   </details>
